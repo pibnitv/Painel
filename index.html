@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b46">
+  <title>Transmissão ao vivo — PIBNI</title>
+  <style>
+    :root{color-scheme:dark;--bg:#091827;--panel:#132a40;--text:#f4f7fb;--muted:#b8c6d5;--accent:#f1c75b;--danger:#ef7c7c;--line:#35516b}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1c4364,var(--bg) 60%);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);display:grid;place-items:center;padding:24px}
+    main{width:min(100%,620px);background:rgba(19,42,64,.96);border:1px solid var(--line);border-radius:22px;padding:clamp(22px,5vw,42px);box-shadow:0 22px 70px #0007}
+    .brand{color:var(--accent);font-weight:800;letter-spacing:.14em;font-size:.82rem;text-transform:uppercase}h1{font-size:clamp(1.7rem,5vw,2.25rem);line-height:1.1;margin:.45rem 0 .7rem}p{color:var(--muted);margin:.4rem 0 1.5rem}
+    label{display:block;font-weight:700;margin:16px 0 6px}input{width:100%;min-height:48px;border-radius:10px;border:1px solid #55718c;background:#0b1d2d;color:var(--text);padding:11px 13px;font:inherit}input:focus{outline:3px solid #f1c75b55;border-color:var(--accent)}.hint{font-size:.83rem;color:var(--muted);margin-top:5px}
+    .times{display:grid;grid-template-columns:1fr 1fr;gap:14px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}button{border:0;border-radius:10px;min-height:48px;padding:11px 18px;font:700 1rem system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:2px}.save{background:var(--accent);color:#14202c;flex:1}.clear{background:#35485b;color:white}.clear:hover{background:#495e73}.save:hover{filter:brightness(1.06)}
+    .tokenbox{border-top:1px solid var(--line);margin-top:24px;padding-top:14px}.tokenbox summary{color:var(--muted);cursor:pointer;font-weight:650}.tokenbox label{margin-top:12px}.note{font-size:.85rem;color:var(--muted);margin-top:16px}
+    iframe{display:block;width:100%;height:104px;border:1px solid var(--line);border-radius:10px;background:#0b1d2d;margin-top:16px}footer{font-size:.78rem;color:#91a4b7;text-align:center;margin-top:18px}
+    @media(max-width:520px){body{padding:12px}.times{grid-template-columns:1fr}.actions button{width:100%}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">PIBNI · Painel da TV</div>
+  <h1>Programar transmissão</h1>
+  <p>Cole o link do YouTube e defina quando a transmissão deve aparecer no painel. Para voltar à programação normal, use “Apagar transmissão”.</p>
+  <form id="controls" autocomplete="off">
+    <label for="video">Link da transmissão no YouTube</label>
+    <input id="video" name="link" type="url" inputmode="url" placeholder="https://www.youtube.com/live/..." required>
+    <div class="hint">Aceita links de vídeo, transmissão ao vivo ou youtu.be.</div>
+    <div class="times">
+      <div><label for="start">Início</label><input id="start" name="start" type="datetime-local" required></div>
+      <div><label for="end">Fim</label><input id="end" name="end" type="datetime-local" required></div>
+    </div>
+    <details class="tokenbox">
+      <summary>Acesso do operador</summary>
+      <label for="token">Código de acesso</label>
+      <input id="token" name="token" type="password" autocomplete="new-password" required>
+      <div class="hint">Não salve nem compartilhe o código no repositório do GitHub.</div>
+    </details>
+    <div class="actions">
+      <button class="save" type="submit">Salvar transmissão</button>
+      <button class="clear" id="clear" type="button">Apagar transmissão</button>
+    </div>
+  </form>
+  <iframe name="result" title="Resultado da operação"></iframe>
+  <div class="note">A programação é gravada nas chaves YOUTUBE_LINK, YOUTUBE_INICIO e YOUTUBE_FIM da aba CONTROLE.</div>
+  <footer>O painel volta à programação normal após apagar a transmissão e atualizar os dados.</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  // Depois de implantar o Apps Script, cole aqui a URL terminada em /exec.
+  const APPS_SCRIPT_URL = 'COLE_AQUI_A_URL_DO_APPS_SCRIPT';
+  const form = document.getElementById('controls');
+  const start = document.getElementById('start');
+  const end = document.getElementById('end');
+  const token = document.getElementById('token');
+  const frame = document.querySelector('iframe[name="result"]');
+  const setDefaultTimes = () => {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    const rounded = new Date(local);
+    rounded.setMinutes(Math.ceil(rounded.getMinutes() / 5) * 5, 0, 0);
+    start.value = rounded.toISOString().slice(0,16);
+    const later = new Date(rounded.getTime() + 60 * 60000);
+    end.value = later.toISOString().slice(0,16);
+  };
+  setDefaultTimes();
+  function submitAction(action) {
+    if (APPS_SCRIPT_URL.startsWith('COLE_AQUI')) {
+      alert('A configuração ainda não foi concluída: falta inserir a URL do Apps Script no app.');
+      return;
+    }
+    if (!token.value.trim()) {
+      document.querySelector('details').open = true;
+      token.focus();
+      alert('Informe o código de acesso do operador.');
+      return;
+    }
+    const link = document.getElementById('video').value.trim();
+    if (action === 'save') {
+      if (!form.reportValidity()) return;
+      if (new Date(end.value) <= new Date(start.value)) {
+        end.setCustomValidity('O fim deve ser depois do início.');
+        end.reportValidity(); end.setCustomValidity(''); return;
+      }
+    } else if (!confirm('Apagar o link e os horários da transmissão?')) return;
+    const post = document.createElement('form');
+    post.method = 'POST'; post.action = APPS_SCRIPT_URL; post.target = 'result'; post.hidden = true;
+    const values = {action, token:token.value.trim(), link, start:start.value, end:end.value};
+    Object.entries(values).forEach(([name,value]) => {
+      const input = document.createElement('input'); input.type='hidden'; input.name=name; input.value=value; post.appendChild(input);
+    });
+    document.body.appendChild(post); post.submit(); post.remove();
+    frame.scrollIntoView({behavior:'smooth', block:'nearest'});
+    if (action === 'delete') document.getElementById('video').value = '';
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); submitAction('save'); });
+  document.getElementById('clear').addEventListener('click', () => submitAction('delete'));
+})();
+</script>
+</body>
+</html>
